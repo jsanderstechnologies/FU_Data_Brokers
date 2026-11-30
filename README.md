@@ -11,7 +11,17 @@ Everything runs locally on your own server, NAS, Raspberry Pi, or workstation â€
 
 ---
 
-## Credits & Attribution
+## Contributors & Attribution
+
+See [CONTRIBUTORS.md](CONTRIBUTORS.md) for the full list of project contributors:
+
+| Contributor | Role |
+|---|---|
+| **[@jsanderstechnologies](https://github.com/jsanderstechnologies)** | Project Creator & Maintainer |
+| **[Garrett Stimpson](https://garrettstimpson.ca) ([@gary23w](https://github.com/gary23w))** | Original Author of [`f*ck_data_brokers.py`](https://github.com/gary23w/f-ck_data_brokers) |
+| **Antigravity** | AI Development Assistant (Google DeepMind) â€” Docker container, web UI, scheduler, tests, and CI/CD workflows |
+
+### Upstream Credits
 
 This project is a Dockerized web wrapper and scheduler built around the original open-source script **`f*ck_data_brokers.py`**:
 
