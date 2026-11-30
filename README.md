@@ -20,6 +20,7 @@ See [CONTRIBUTORS.md](CONTRIBUTORS.md) for the full list of project contributors
 | **[@jsanderstechnologies](https://github.com/jsanderstechnologies)** | Project Creator & Maintainer |
 | **[Garrett Stimpson](https://garrettstimpson.ca) ([@gary23w](https://github.com/gary23w))** | Original Author of [`f*ck_data_brokers.py`](https://github.com/gary23w/f-ck_data_brokers) |
 | **Antigravity** | AI Development Assistant (Google DeepMind) — Docker container, web UI, scheduler, tests, and CI/CD workflows |
+| **Gemini 4 Neon** | AI Model (Google DeepMind) — Architecture, code generation, testing, and documentation |
 
 ### Upstream Credits
 
