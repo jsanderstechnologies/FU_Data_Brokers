@@ -1,0 +1,10 @@
+# Override file to build the Docker image locally from source instead of pulling from GHCR:
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+services:
+  fu-data-brokers:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        UPSTREAM_REPO: https://github.com/gary23w/f-ck_data_brokers.git
+        UPSTREAM_REF: main

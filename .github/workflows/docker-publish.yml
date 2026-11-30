@@ -1,0 +1,182 @@
+name: Build and Publish Docker Image
+
+on:
+  push:
+    branches: [main]
+    tags:
+      - "v*.*.*"
+  schedule:
+    # Rebuild weekly (Mondays at 04:00 UTC) to bundle the latest upstream script and broker registries
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+    inputs:
+      upstream_ref:
+        description: "Branch or tag of gary23w/f-ck_data_brokers to bundle"
+        required: false
+        default: "main"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-publish-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+  UPSTREAM_REPO: https://github.com/gary23w/f-ck_data_brokers.git
+  UPSTREAM_REF: ${{ inputs.upstream_ref || 'main' }}
+
+jobs:
+  test:
+    name: Test & Validate
+    runs-on: ubuntu-latest
+    outputs:
+      upstream_sha: ${{ steps.upstream.outputs.sha }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Resolve upstream f-ck_data_brokers commit
+        id: upstream
+        run: |
+          SHA="$(git ls-remote "${UPSTREAM_REPO}" "refs/heads/${UPSTREAM_REF}" "refs/tags/${UPSTREAM_REF}" | awk 'NR==1 {print $1}')"
+          echo "sha=${SHA:-unknown}" >> "$GITHUB_OUTPUT"
+          echo "Resolved upstream ${UPSTREAM_REF} SHA: ${SHA:-unknown}"
+
+      - name: Clone upstream script for tests
+        run: git clone --depth 1 --branch "${UPSTREAM_REF}" "${UPSTREAM_REPO}" upstream
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run unit and integration tests
+        env:
+          FDB_UPSTREAM_DIR: ${{ github.workspace }}/upstream
+        run: python -m unittest discover -s tests -v
+
+      - name: Check frontend JavaScript syntax
+        run: node --check app/static/app.js
+
+      - name: Validate Docker Compose files
+        run: |
+          docker compose -f docker-compose.yml config --quiet
+          docker compose -f docker-compose.yml -f docker-compose.build.yml config --quiet
+
+  smoke-test:
+    name: Container Smoke Test
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build local image for smoke testing
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: fu-data-brokers:smoke
+          build-args: |
+            UPSTREAM_REPO=${{ env.UPSTREAM_REPO }}
+            UPSTREAM_REF=${{ env.UPSTREAM_REF }}
+            UPSTREAM_SHA=${{ needs.test.outputs.upstream_sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Verify container boots and responds cleanly
+        run: |
+          TMP_DATA="$(mktemp -d)"
+          trap 'docker rm -f fdb-smoke >/dev/null 2>&1 || true; sudo rm -rf "$TMP_DATA" >/dev/null 2>&1 || true' EXIT
+
+          docker run -d \
+            --name fdb-smoke \
+            -p 127.0.0.1:8080:8080 \
+            -v "$TMP_DATA:/data" \
+            fu-data-brokers:smoke
+
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8080/health | grep -q '"ok"'; then
+              echo "Health check passed on attempt $i"
+              break
+            fi
+            if [ "$i" -eq 20 ]; then
+              echo "Container failed health check. Logs:"
+              docker logs fdb-smoke
+              exit 1
+            fi
+            sleep 1
+          done
+
+          curl -fsS http://127.0.0.1:8080/ | grep -Fq 'f*ck_data_brokers'
+          curl -fsS http://127.0.0.1:8080/api/meta | grep -Fq '"california"'
+
+          # Verify container PID 1 dropped privileges to non-root appuser (uid 1000)
+          PROC_UID="$(docker exec fdb-smoke python -c "import pathlib; print(next(l.split()[1] for l in pathlib.Path('/proc/1/status').read_text().splitlines() if l.startswith('Uid:')))")"
+          echo "Container PID 1 UID: ${PROC_UID}"
+          test "${PROC_UID}" = "1000"
+
+  publish:
+    name: Build & Push Multi-Arch Image to GHCR
+    runs-on: ubuntu-latest
+    needs: [test, smoke-test]
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up QEMU (for ARM64 builds)
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata (tags and OCI labels)
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          flavor: |
+            latest=auto
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{major}}
+            type=sha,prefix=sha-
+
+      - name: Build and push linux/amd64 + linux/arm64 images
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            UPSTREAM_REPO=${{ env.UPSTREAM_REPO }}
+            UPSTREAM_REF=${{ env.UPSTREAM_REF }}
+            UPSTREAM_SHA=${{ needs.test.outputs.upstream_sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

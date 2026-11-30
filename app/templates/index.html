@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>f*ck_data_brokers — Docker Controller</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">FDB</div>
+        <div>
+          <div class="brand-title">f*ck_data_brokers</div>
+          <div class="brand-sub">Scheduled Privacy Controller</div>
+        </div>
+      </div>
+
+      <nav class="nav" id="main-nav">
+        <button class="nav-item active" data-tab="overview">
+          <span>Overview</span>
+        </button>
+        <button class="nav-item" data-tab="schedule">
+          <span>Schedule &amp; Run</span>
+          <span class="nav-pill" id="nav-sched-pill">Off</span>
+        </button>
+        <button class="nav-item" data-tab="setup">
+          <span>Profile &amp; Mail</span>
+          <span class="nav-pill warn hidden" id="nav-setup-pill">Setup</span>
+        </button>
+        <button class="nav-item" data-tab="outbox">
+          <span>Outbox &amp; Forms</span>
+          <span class="nav-pill hidden" id="nav-outbox-pill">0</span>
+        </button>
+        <button class="nav-item" data-tab="replies">
+          <span>Replies &amp; Brokers</span>
+        </button>
+        <button class="nav-item" data-tab="requests">
+          <span>Requests &amp; Logs</span>
+          <span class="nav-pill danger hidden" id="nav-complaints-pill">0</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="status-chip" id="sidebar-sched-status">
+          <span class="dot"></span>
+          <span id="sidebar-sched-text">Loading...</span>
+        </div>
+        <div class="meta-links">
+          <a href="https://github.com/gary23w/f-ck_data_brokers" target="_blank" rel="noopener noreferrer">Upstream Repo</a>
+          <span id="meta-version">v1.0.0</span>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <h1 id="page-title">Overview</h1>
+          <p class="subtitle" id="page-subtitle">Manage your privacy details, automated schedule, and deletion requests.</p>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-secondary" id="btn-refresh-all" title="Refresh data">Refresh</button>
+          <button class="btn btn-primary" id="btn-quick-run">Run Now</button>
+        </div>
+      </header>
+
+      <div class="running-banner hidden" id="running-banner">
+        <span class="spinner"></span>
+        <span id="running-banner-text">Running fuck_data_brokers.py...</span>
+      </div>
+
+      <div class="alert-banner hidden" id="setup-needed-banner">
+        <div>
+          <strong>Profile setup required.</strong> Enter your name, email, and jurisdiction so the script knows which privacy law to quote in your letters.
+        </div>
+        <button class="btn btn-primary btn-sm" data-goto="setup">Open Profile Setup</button>
+      </div>
+
+      <!-- ===================== OVERVIEW TAB ===================== -->
+      <section class="tab-panel active" id="tab-overview">
+        <div class="card hero-schedule">
+          <div class="hero-left">
+            <div class="eyebrow">Scheduled Automation</div>
+            <h2 id="ov-sched-desc">Schedule paused</h2>
+            <p class="muted" id="ov-next-run">Enable a schedule in Schedule &amp; Run to automate weekly or daily batches.</p>
+          </div>
+          <div class="hero-right">
+            <button class="btn btn-secondary" data-goto="schedule">Configure Schedule</button>
+            <button class="btn btn-primary" id="btn-ov-run">Run Routine Now</button>
+          </div>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-label">Known Brokers</div>
+            <div class="stat-value" id="st-brokers">0</div>
+            <div class="stat-sub" id="st-brokers-sub">0 with email</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Requests Tracked</div>
+            <div class="stat-value" id="st-requests">0</div>
+            <div class="stat-sub" id="st-done-sub">0 completed</div>
+          </div>
+          <div class="stat-card accent-amber">
+            <div class="stat-label">Waiting to Send</div>
+            <div class="stat-value" id="st-unsent">0</div>
+            <div class="stat-sub"><a href="#" data-goto="outbox">Open outbox</a></div>
+          </div>
+          <div class="stat-card accent-blue">
+            <div class="stat-label">Web Forms Waiting</div>
+            <div class="stat-value" id="st-forms">0</div>
+            <div class="stat-sub"><a href="#" data-goto="outbox">Fill forms</a></div>
+          </div>
+          <div class="stat-card accent-red">
+            <div class="stat-label">Overdue / Complaints</div>
+            <div class="stat-value" id="st-overdue">0</div>
+            <div class="stat-sub" id="st-complaints-sub">0 ready to complain</div>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <div class="card-head">
+              <h3>Request Breakdown</h3>
+              <button class="btn btn-ghost btn-sm" data-goto="requests">View All</button>
+            </div>
+            <div id="ov-state-breakdown" class="breakdown-list">
+              <p class="muted">No requests yet. Configure your profile and click Run Now.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>Recent Script Runs</h3>
+              <button class="btn btn-ghost btn-sm" data-goto="requests">Full Logs</button>
+            </div>
+            <div id="ov-recent-runs" class="run-mini-list">
+              <p class="muted">No runs recorded yet.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" id="ov-more-card">
+          <div class="card-head">
+            <h3>Official Free Privacy Steps for Your Region</h3>
+          </div>
+          <div id="ov-more-steps" class="more-steps-list">
+            <p class="muted">Set up your profile to see official privacy tools (such as California DROP, Do Not Call registries, and credit freezes) for where you live.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== SCHEDULE & RUN TAB ===================== -->
+      <section class="tab-panel" id="tab-schedule">
+        <div class="two-col">
+          <div class="card">
+            <div class="card-head">
+              <h3>Schedule Settings</h3>
+              <label class="toggle-wrap">
+                <input type="checkbox" id="sched-enabled">
+                <span class="toggle-slider"></span>
+                <span class="toggle-label" id="sched-enabled-label">Disabled</span>
+              </label>
+            </div>
+
+            <form id="schedule-form" class="form-stack">
+              <div class="field">
+                <label>Frequency</label>
+                <div class="segmented" id="sched-mode-group">
+                  <button type="button" class="seg-btn" data-mode="daily">Daily</button>
+                  <button type="button" class="seg-btn active" data-mode="weekly">Weekly</button>
+                  <button type="button" class="seg-btn" data-mode="monthly">Monthly</button>
+                  <button type="button" class="seg-btn" data-mode="interval">Interval</button>
+                  <button type="button" class="seg-btn" data-mode="cron">Cron</button>
+                </div>
+              </div>
+
+              <div class="field" id="field-time">
+                <label for="sched-time">Run Time</label>
+                <input type="time" id="sched-time" value="09:00" required>
+              </div>
+
+              <div class="field" id="field-days">
+                <label>Days of Week</label>
+                <div class="day-pills" id="sched-days">
+                  <label class="day-pill"><input type="checkbox" value="mon" checked><span>Mon</span></label>
+                  <label class="day-pill"><input type="checkbox" value="tue"><span>Tue</span></label>
+                  <label class="day-pill"><input type="checkbox" value="wed"><span>Wed</span></label>
+                  <label class="day-pill"><input type="checkbox" value="thu"><span>Thu</span></label>
+                  <label class="day-pill"><input type="checkbox" value="fri"><span>Fri</span></label>
+                  <label class="day-pill"><input type="checkbox" value="sat"><span>Sat</span></label>
+                  <label class="day-pill"><input type="checkbox" value="sun"><span>Sun</span></label>
+                </div>
+              </div>
+
+              <div class="field hidden" id="field-dom">
+                <label for="sched-dom">Day of Month (1–28)</label>
+                <input type="number" id="sched-dom" min="1" max="28" value="1">
+              </div>
+
+              <div class="field hidden" id="field-interval">
+                <label for="sched-interval">Run Every (hours, 1–720)</label>
+                <div class="inline-group">
+                  <input type="number" id="sched-interval" min="1" max="720" value="168">
+                  <span class="hint-inline" id="interval-human">= 7 days</span>
+                </div>
+              </div>
+
+              <div class="field hidden" id="field-cron">
+                <label for="sched-cron">5-Field Cron Expression (min hour dom month dow)</label>
+                <input type="text" id="sched-cron" value="0 9 * * 1" placeholder="0 9 * * 1">
+                <small class="hint">Example: <code>0 9 * * 1</code> runs Mondays at 09:00; <code>30 22 * * 0,3</code> runs Sun &amp; Wed at 22:30.</small>
+              </div>
+
+              <div class="field">
+                <label for="sched-tz">Timezone</label>
+                <div class="inline-group">
+                  <select id="sched-tz"></select>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-detect-tz">Use Browser TZ</button>
+                </div>
+              </div>
+
+              <div class="preview-box">
+                <div class="preview-title">Next 5 Scheduled Runs Preview</div>
+                <ul id="sched-preview-list" class="preview-list">
+                  <li class="muted">Adjust schedule to preview run times.</li>
+                </ul>
+              </div>
+
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Save Schedule</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="stack-col">
+            <div class="card">
+              <div class="card-head">
+                <h3>What Each Scheduled Run Does</h3>
+              </div>
+              <p class="muted small-p">
+                Each run executes <code>python3 fuck_data_brokers.py auto</code>: refreshes the public broker list,
+                writes the next batch of deletion letters, queues overdue reminders, and updates your send &amp; forms pages.
+              </p>
+              <form id="automation-form" class="form-stack">
+                <div class="field">
+                  <label for="auto-limit">New Letters Per Run (<code>--limit</code>)</label>
+                  <input type="number" id="auto-limit" min="1" max="200" value="20">
+                  <small class="hint">Recommended: 15–30 per run to stay well within free email provider daily limits.</small>
+                </div>
+
+                <label class="check-row">
+                  <input type="checkbox" id="auto-send">
+                  <div>
+                    <strong>Automatically send queued letters (<code>--send</code>)</strong>
+                    <div class="hint">Sends via SMTP using your app password. Leave unchecked if you prefer reviewing and sending manually from the Outbox tab.</div>
+                  </div>
+                </label>
+
+                <label class="check-row">
+                  <input type="checkbox" id="auto-inbox">
+                  <div>
+                    <strong>Automatically read broker replies from inbox (<code>--inbox</code>)</strong>
+                    <div class="hint">Opens INBOX read-only via IMAP, reads only messages containing your <code>req-</code> reference, classifies broker excuses, and drafts responses.</div>
+                  </div>
+                </label>
+
+                <div class="warn-inline hidden" id="auto-mail-warning">
+                  Note: <code>--send</code> and <code>--inbox</code> require an App Password in <a href="#" data-goto="setup">Profile &amp; Mail</a> (or <code>FDB_SMTP_PASS</code>).
+                </div>
+
+                <div class="form-actions">
+                  <button type="submit" class="btn btn-primary">Save Automation Options</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h3>Manual On-Demand Run</h3>
+              </div>
+              <form id="manual-run-form" class="form-stack">
+                <div class="field-row">
+                  <div class="field">
+                    <label for="manual-limit">Batch Limit</label>
+                    <input type="number" id="manual-limit" min="1" max="200" value="20">
+                  </div>
+                  <div class="field check-stack">
+                    <label class="check-inline"><input type="checkbox" id="manual-send"> Include <code>--send</code></label>
+                    <label class="check-inline"><input type="checkbox" id="manual-inbox"> Include <code>--inbox</code></label>
+                  </div>
+                </div>
+                <div class="form-actions">
+                  <button type="submit" class="btn btn-primary">Run Script Now</button>
+                  <button type="button" class="btn btn-secondary" id="btn-manual-inbox-only">Check Inbox Only</button>
+                  <button type="button" class="btn btn-secondary" id="btn-manual-send-only">Send Queued Only</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== PROFILE & MAIL TAB ===================== -->
+      <section class="tab-panel" id="tab-setup">
+        <div class="two-col">
+          <div class="card">
+            <div class="card-head">
+              <h3>Your Privacy Profile</h3>
+              <span class="badge neutral">Stored locally only</span>
+            </div>
+            <p class="muted small-p">
+              Brokers receive only the minimum details needed to locate your record: your name, email address(es), and city/region.
+              No street address, birthday, phone number, or ID is ever requested or sent.
+            </p>
+            <form id="profile-form" class="form-stack">
+              <div class="field">
+                <label for="prof-name">Full Legal Name *</label>
+                <input type="text" id="prof-name" placeholder="Jane Doe" required>
+                <small class="hint">First and last name as data brokers file you under.</small>
+              </div>
+              <div class="field">
+                <label for="prof-email">Primary Email Address *</label>
+                <input type="email" id="prof-email" placeholder="privacy@example.com" required>
+                <small class="hint">Letters are sent from this address and brokers reply here. A dedicated free mailbox keeps replies organized.</small>
+              </div>
+              <div class="field">
+                <label for="prof-email2">Secondary Email Address (optional)</label>
+                <input type="email" id="prof-email2" placeholder="older-email@example.com">
+                <small class="hint">Optional second email brokers may have on file for you.</small>
+              </div>
+              <div class="field-row three">
+                <div class="field">
+                  <label for="prof-city">City</label>
+                  <input type="text" id="prof-city" placeholder="Austin">
+                </div>
+                <div class="field">
+                  <label for="prof-region">State / Province</label>
+                  <input type="text" id="prof-region" placeholder="TX">
+                </div>
+                <div class="field">
+                  <label for="prof-country">Country</label>
+                  <input type="text" id="prof-country" placeholder="USA">
+                </div>
+              </div>
+              <div class="field">
+                <label for="prof-place">Where You Live (Privacy Law Quoted) *</label>
+                <select id="prof-place" required></select>
+                <div class="law-info-box" id="place-law-info"></div>
+              </div>
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Save Profile</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>Email (SMTP / IMAP) Settings</h3>
+              <span class="badge" id="mail-pass-badge">Not set</span>
+            </div>
+            <p class="muted small-p">
+              Optional — only needed if you want the container to send letters (<code>--send</code>) or read broker replies (<code>--inbox</code>) automatically.
+              Without this, the script still generates ready-to-click letters in the Outbox tab.
+            </p>
+            <div class="info-strip" id="mail-autodetect-info">
+              Auto-detected servers will appear once your email is saved.
+            </div>
+
+            <form id="mail-form" class="form-stack">
+              <div class="field">
+                <label for="mail-pass">Email App Password</label>
+                <input type="password" id="mail-pass" autocomplete="new-password" placeholder="Enter new app password (leave blank to keep existing)">
+                <small class="hint">
+                  Create an App Password in your email account security settings (requires 2-step verification).
+                  For maximum security, you can instead pass <code>FDB_SMTP_PASS</code> in your Docker environment.
+                </small>
+              </div>
+
+              <details class="advanced-box">
+                <summary>Custom SMTP / IMAP Server Overrides (optional)</summary>
+                <div class="form-stack inner-stack">
+                  <div class="field-row">
+                    <div class="field">
+                      <label for="mail-smtp-host">Custom SMTP Host</label>
+                      <input type="text" id="mail-smtp-host" placeholder="Auto-detected for Gmail/Outlook/Yahoo/iCloud">
+                    </div>
+                    <div class="field">
+                      <label for="mail-smtp-port">SMTP Port</label>
+                      <input type="number" id="mail-smtp-port" min="1" max="65535" value="587">
+                    </div>
+                  </div>
+                  <label class="check-inline">
+                    <input type="checkbox" id="mail-smtp-ssl">
+                    Use implicit SSL / SMTPS (<code>FDB_SMTP_SSL=1</code>, automatic for port 465)
+                  </label>
+                  <div class="field-row">
+                    <div class="field">
+                      <label for="mail-smtp-user">Custom Username</label>
+                      <input type="text" id="mail-smtp-user" placeholder="Defaults to your profile email">
+                    </div>
+                    <div class="field">
+                      <label for="mail-imap-host">Custom IMAP Host</label>
+                      <input type="text" id="mail-imap-host" placeholder="Auto-derived from SMTP host">
+                    </div>
+                  </div>
+                </div>
+              </details>
+
+              <div class="form-actions wrap">
+                <button type="submit" class="btn btn-primary">Save Mail Settings</button>
+                <button type="button" class="btn btn-secondary" id="btn-test-smtp">Test SMTP</button>
+                <button type="button" class="btn btn-secondary" id="btn-test-imap">Test IMAP</button>
+                <button type="button" class="btn btn-danger-ghost hidden" id="btn-clear-pass">Clear Saved Password</button>
+              </div>
+              <div class="test-result hidden" id="mail-test-result"></div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== OUTBOX & FORMS TAB ===================== -->
+      <section class="tab-panel" id="tab-outbox">
+        <div class="subtab-bar">
+          <div class="segmented" id="outbox-subtabs">
+            <button type="button" class="seg-btn active" data-subtab="emails">Waiting Emails (<span id="ob-email-count">0</span>)</button>
+            <button type="button" class="seg-btn" data-subtab="forms">Web Forms (<span id="ob-form-count">0</span>)</button>
+          </div>
+          <div class="inline-group">
+            <a class="btn btn-ghost btn-sm" href="/outbox/send.html" target="_blank" rel="noopener noreferrer">Raw send.html</a>
+            <a class="btn btn-ghost btn-sm" href="/outbox/forms.html" target="_blank" rel="noopener noreferrer">Raw forms.html</a>
+          </div>
+        </div>
+
+        <div id="outbox-emails-panel">
+          <div class="action-toolbar">
+            <div class="muted">Review drafted letters, send them via SMTP, or open them in your own mail app and mark sent.</div>
+            <div class="inline-group">
+              <button class="btn btn-secondary btn-sm" id="btn-write-more-letters">Draft 20 More</button>
+              <button class="btn btn-secondary btn-sm" id="btn-mark-all-sent">Mark All Sent</button>
+              <button class="btn btn-primary btn-sm" id="btn-ob-send-smtp">Send Queued via SMTP</button>
+            </div>
+          </div>
+          <div id="outbox-emails-list" class="cards-stack">
+            <div class="card"><p class="muted">No unsent letters right now.</p></div>
+          </div>
+        </div>
+
+        <div id="outbox-forms-panel" class="hidden">
+          <div class="action-toolbar">
+            <div class="muted">Brokers with no email or that insist on a web form. Never upload photo ID — click "Form Demands ID" instead.</div>
+            <div class="inline-group">
+              <button class="btn btn-secondary btn-sm" id="btn-write-more-forms">Prepare 10 More Forms</button>
+            </div>
+          </div>
+          <div id="outbox-forms-list" class="cards-stack">
+            <div class="card"><p class="muted">No web forms waiting right now.</p></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== REPLIES & BROKERS TAB ===================== -->
+      <section class="tab-panel" id="tab-replies">
+        <div class="two-col">
+          <div class="card">
+            <div class="card-head">
+              <h3>Analyze a Broker Reply</h3>
+              <button class="btn btn-secondary btn-sm" id="btn-reply-check-inbox">Check Inbox (IMAP)</button>
+            </div>
+            <form id="reply-form" class="form-stack">
+              <div class="field">
+                <label for="reply-ref">Request Reference (optional — auto-detected from subject/text)</label>
+                <input type="text" id="reply-ref" placeholder="req-1a2b3c4d">
+              </div>
+              <div class="field">
+                <label for="reply-text">Paste Broker's Email Reply *</label>
+                <textarea id="reply-text" rows="7" placeholder="Paste the full reply (including subject line if possible)..." required></textarea>
+              </div>
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Classify &amp; Draft Response</button>
+              </div>
+            </form>
+            <div id="reply-result" class="reply-result hidden"></div>
+
+            <div id="teach-box" class="teach-box hidden">
+              <h4>Teach the Classifier</h4>
+              <p class="muted small-p">Copy 2 to 12 plain words from the reply (no names, numbers, emails, or links) so it classifies similar replies automatically.</p>
+              <form id="teach-form" class="form-stack">
+                <div class="field-row">
+                  <div class="field">
+                    <label for="teach-kind">What did it mean?</label>
+                    <select id="teach-kind"></select>
+                  </div>
+                  <div class="field">
+                    <label for="teach-phrase">Phrase (2–12 plain words)</label>
+                    <input type="text" id="teach-phrase" placeholder="we cannot locate your profile">
+                  </div>
+                </div>
+                <button type="submit" class="btn btn-secondary btn-sm">Teach Rule</button>
+              </form>
+            </div>
+          </div>
+
+          <div class="stack-col">
+            <div class="card">
+              <div class="card-head">
+                <h3>Add Custom Broker</h3>
+              </div>
+              <form id="add-broker-form" class="form-stack">
+                <div class="field">
+                  <label for="ab-name">Broker Name *</label>
+                  <input type="text" id="ab-name" placeholder="Example Data Corp" required>
+                </div>
+                <div class="field-row">
+                  <div class="field">
+                    <label for="ab-email">Privacy Email *</label>
+                    <input type="email" id="ab-email" placeholder="privacy@example.com" required>
+                  </div>
+                  <div class="field">
+                    <label for="ab-site">Website (optional)</label>
+                    <input type="text" id="ab-site" placeholder="https://example.com">
+                  </div>
+                </div>
+                <div class="form-actions">
+                  <button type="submit" class="btn btn-primary btn-sm">Add Broker</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h3>Targeted Letters &amp; Bulk Skip</h3>
+              </div>
+              <form id="targeted-form" class="form-stack">
+                <div class="field-row">
+                  <div class="field">
+                    <label for="target-match">Broker / Platform Name Contains</label>
+                    <input type="text" id="target-match" placeholder="e.g. people, acxiom, meta">
+                  </div>
+                  <div class="field">
+                    <label for="target-limit">Limit</label>
+                    <input type="number" id="target-limit" min="1" max="200" value="20">
+                  </div>
+                </div>
+                <div class="form-actions wrap">
+                  <button type="submit" class="btn btn-secondary btn-sm">Draft Matching Letters</button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="btn-bulk-skip">Skip Matching</button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="btn-bulk-unskip">Unskip Matching</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head wrap">
+            <div>
+              <h3>Broker Registry (<span id="brokers-total">0</span>)</h3>
+              <span class="muted small-p">Search known brokers and platforms, or skip companies you do not want written to.</span>
+            </div>
+            <button class="btn btn-secondary btn-sm" id="btn-refresh-brokers">Refresh Live Registry</button>
+          </div>
+
+          <div class="filter-bar">
+            <input type="search" id="broker-search" placeholder="Search by name, email, or source...">
+            <select id="broker-status-filter">
+              <option value="">All statuses</option>
+              <option value="pending">Not asked yet</option>
+              <option value="asked">Already asked</option>
+              <option value="skipped">Skipped by you</option>
+            </select>
+            <select id="broker-kind-filter">
+              <option value="">All types</option>
+              <option value="broker">Data brokers</option>
+              <option value="platform">Platforms / Apps</option>
+              <option value="email">Has email</option>
+              <option value="form">Form-only</option>
+            </select>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Contact</th>
+                  <th>Source</th>
+                  <th>Status</th>
+                  <th class="right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="brokers-tbody">
+                <tr><td colspan="5" class="muted center">Loading brokers...</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="pager" id="brokers-pager"></div>
+        </div>
+      </section>
+
+      <!-- ===================== REQUESTS & LOGS TAB ===================== -->
+      <section class="tab-panel" id="tab-requests">
+        <div class="card" id="complaints-card">
+          <div class="card-head">
+            <h3>Escalations &amp; Regulator Complaints</h3>
+            <button class="btn btn-secondary btn-sm" id="btn-run-chase">Run Chase (Write Overdue Reminders)</button>
+          </div>
+          <div id="complaints-list">
+            <p class="muted">No brokers ready for regulatory complaints right now.</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>All Requests (<span id="requests-total">0</span>)</h3>
+          </div>
+          <div class="filter-bar two">
+            <input type="search" id="req-search" placeholder="Search by broker name, ref, or email...">
+            <select id="req-state-filter">
+              <option value="">All states</option>
+              <option value="draft">Draft (unsent)</option>
+              <option value="form">Waiting on form</option>
+              <option value="sent">Sent, waiting</option>
+              <option value="acknowledged">Acknowledged</option>
+              <option value="answered">Answered excuse</option>
+              <option value="overdue">Overdue</option>
+              <option value="refused">Refused twice</option>
+              <option value="id_wall">Form demands ID</option>
+              <option value="bounced">Bounced</option>
+              <option value="done">They say deleted</option>
+              <option value="no_record">They hold nothing</option>
+            </select>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Ref</th>
+                  <th>Broker</th>
+                  <th>Status</th>
+                  <th>Sent</th>
+                  <th>Due</th>
+                  <th class="right">Details</th>
+                </tr>
+              </thead>
+              <tbody id="requests-tbody">
+                <tr><td colspan="6" class="muted center">No requests tracked yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Run History &amp; Script Logs</h3>
+            <button class="btn btn-ghost btn-sm" id="btn-reload-runs">Refresh Logs</button>
+          </div>
+          <div id="runs-history-list" class="cards-stack">
+            <p class="muted">No script runs recorded yet.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Request Detail Modal -->
+  <div class="modal-backdrop hidden" id="req-modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="modal-title">Request Details</h3>
+        <button class="btn btn-ghost btn-sm" id="modal-close">Close</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toasts"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

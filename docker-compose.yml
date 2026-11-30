@@ -1,0 +1,25 @@
+services:
+  fu-data-brokers:
+    image: ghcr.io/jsanderstechnologies/fu_data_brokers:${IMAGE_TAG:-latest}
+    container_name: fu-data-brokers
+    restart: unless-stopped
+    ports:
+      # Default binds to localhost only. Set BIND_HOST=0.0.0.0 in .env for LAN access.
+      - "${BIND_HOST:-127.0.0.1}:${PORT:-8080}:8080"
+    environment:
+      TZ: "${TZ:-UTC}"
+      PORT: "8080"
+      DATA_DIR: "/data"
+      FDB_HOME: "/data/fdb"
+      # Optional: Protect the web UI with HTTP Basic Auth (recommended when exposing to LAN)
+      WEB_AUTH_USER: "${WEB_AUTH_USER:-admin}"
+      WEB_AUTH_PASS: "${WEB_AUTH_PASS:-}"
+      # Optional: Supply your email App Password via env var instead of saving it in the web UI
+      FDB_SMTP_PASS: "${FDB_SMTP_PASS:-}"
+      FDB_SMTP_HOST: "${FDB_SMTP_HOST:-}"
+      FDB_SMTP_PORT: "${FDB_SMTP_PORT:-}"
+      FDB_SMTP_SSL: "${FDB_SMTP_SSL:-}"
+      FDB_SMTP_USER: "${FDB_SMTP_USER:-}"
+      FDB_IMAP_HOST: "${FDB_IMAP_HOST:-}"
+    volumes:
+      - ./data:/data
