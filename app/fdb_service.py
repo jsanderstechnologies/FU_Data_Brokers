@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib
 import importlib.util
 import imaplib
 import os
@@ -56,6 +57,42 @@ def resolve_upstream_dir(explicit: Path | str | None = None) -> Path:
 
 
 def load_fdb_module(upstream_dir: Path) -> ModuleType:
+    # Newer checkouts ship a CLI launcher and a package. The launcher no
+    # longer exports the API used by the dashboard.
+    package = upstream_dir / "src" / "fuck_data_brokers" / "__init__.py"
+    if package.is_file():
+        name = "_fdb_upstream_" + upstream_dir.as_posix().encode().hex()
+        spec = importlib.util.spec_from_file_location(name, package)
+        if spec is None or spec.loader is None:
+            raise RuntimeError(f"Cannot load {package}")
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module
+        spec.loader.exec_module(module)
+        api = ModuleType("fdb")
+        api.VERSION = module.VERSION
+        exports = {
+            "addresses": "form_url",
+            "clock": "DAY day",
+            "errors": "Oops",
+            "laws": "PLACES REGULATOR LAW_NAME DEADLINE_DAYS",
+            "mailsettings": "FREE_MAIL",
+            "outbound": "SMTP_HELP",
+            "pages": "gmail_link mail_link write_forms_page write_send_page",
+            "person": "DROP_TIP more set_profile",
+            "records": "form_waiting unsent",
+            "registry": "REGISTRY_CREDIT",
+            "replies": "MEANING read_reply share teach",
+            "roster": "add_broker load_brokers skip_brokers",
+            "storage": "load save",
+            "templates": "where",
+            "tracker": "SILENCE_DAYS STATE_WORDS WALL_WHY chase form_demands_id prepare prepare_forms record_sent",
+        }
+        for source, symbols in exports.items():
+            part = importlib.import_module(f"{name}.{source}")
+            for symbol in symbols.split():
+                setattr(api, symbol, getattr(part, symbol))
+        return api
+
     script_path = upstream_dir / "fuck_data_brokers.py"
     spec = importlib.util.spec_from_file_location("fuck_data_brokers_upstream", script_path)
     if spec is None or spec.loader is None:

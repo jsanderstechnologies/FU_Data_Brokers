@@ -149,7 +149,7 @@ Once the container is running at `http://127.0.0.1:8080`:
 
 ### 1. Enter Your Profile (`Profile & Mail` tab)
 
-1. Enter your **Full Legal Name** (first and last), **Primary Email Address**, optional **Secondary Email**, and your **City / State / Country**.
+1. Enter your **Full Legal Name** (first and last), **Primary Email Address**, optional **Additional Email Addresses** (comma-separated on current upstream versions, shared with request recipients), and your **City / State / Country**.
 2. Select **Where You Live** to choose the privacy law quoted in your deletion letters (the UI shows the exact statute, response deadline, and regulator for your jurisdiction).
 3. Click **Save Profile**.
 
