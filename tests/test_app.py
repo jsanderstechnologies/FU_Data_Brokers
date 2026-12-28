@@ -158,9 +158,9 @@ class TestWebAPIAndRunner(unittest.TestCase):
         dash = self.client.get("/api/dashboard").get_json()
         self.assertFalse(dash["profile_configured"])
 
-        # Reject invalid single-word name
+        # Reject an empty name (upstream accepts mononyms)
         bad = self.client.put("/api/profile", json={
-            "name": "Madonna",
+            "name": "",
             "email": "test.user@example.com",
             "place": "california",
         })
