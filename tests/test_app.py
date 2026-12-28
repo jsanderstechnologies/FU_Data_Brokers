@@ -139,6 +139,20 @@ class TestWebAPIAndRunner(unittest.TestCase):
         self.assertEqual(page.status_code, 200)
         self.assertIn(b"f*ck_data_brokers", page.data)
 
+    def test_additional_addresses_round_trip(self):
+        profile = {
+            "name": "Ada Lovelace", "email": "ada@example.org",
+            "email2": "old@example.org,other@example.org", "place": "california",
+            "city": "San Francisco", "region": "CA", "country": "USA",
+        }
+        self.assertEqual(self.client.put("/api/profile", json=profile).status_code, 200)
+        saved = self.client.get("/api/dashboard").get_json()["profile"]
+        self.assertEqual(saved["email"], profile["email"])
+        self.assertEqual(saved["email2"], "old@example.org, other@example.org")
+        profile["email2"] = "old@example.org,invalid"
+        self.assertEqual(self.client.put("/api/profile", json=profile).status_code, 400)
+        self.assertEqual(self.client.get("/api/dashboard").get_json()["profile"], saved)
+
     def test_full_profile_schedule_brokers_outbox_reply_flow(self):
         # Dashboard starts unconfigured
         dash = self.client.get("/api/dashboard").get_json()
